@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Copy, Check, Sparkles } from "lucide-react";
+import { Search, Sparkles } from "lucide-react";
 import { EmptyState } from "../EmptyState";
 import { Advisor } from "./Advisor";
-import { useToast } from "../Toast";
+import { SkillRun } from "./SkillRun";
 
 export type LibrarySkill = {
   id: string;
@@ -12,7 +12,7 @@ export type LibrarySkill = {
   name_en: string;
   description: string;
   when_to_use: string;
-  instructions: string;
+  runnable: boolean;
   folder: string | null;
 };
 export type LibraryFolder = { id: string; name_he: string };
@@ -22,8 +22,6 @@ const norm = (s: string) => s.toLowerCase().replace(/[֑-ׇ]/g, "");
 export function SkillsLibrary({ skills, folders }: { skills: LibrarySkill[]; folders: LibraryFolder[] }) {
   const [query, setQuery] = useState("");
   const [folder, setFolder] = useState<string | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-  const toast = useToast();
 
   const shown = useMemo(() => {
     const words = norm(query).split(/\s+/).filter(Boolean);
@@ -45,16 +43,6 @@ export function SkillsLibrary({ skills, folders }: { skills: LibrarySkill[]; fol
     );
   }
 
-  async function copy(s: LibrarySkill) {
-    try {
-      await navigator.clipboard.writeText(s.instructions || s.description);
-      setCopied(s.id);
-      toast("ההוראות הועתקו");
-      setTimeout(() => setCopied(null), 1500);
-    } catch {
-      toast("ההעתקה לא הצליחה.", "error");
-    }
-  }
 
   return (
     <section aria-label="ספריית סקילים">
@@ -121,14 +109,11 @@ export function SkillsLibrary({ skills, folders }: { skills: LibrarySkill[]; fol
                     <span dir="auto">{s.when_to_use}</span>
                   </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => copy(s)}
-                  className="flex h-11 items-center gap-2 rounded-button border border-border px-4 text-[15px] text-primary hover:bg-primary-hover"
-                >
-                  {copied === s.id ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-                  העתקת ההוראות
-                </button>
+                {s.runnable ? (
+                  <SkillRun skillId={s.id} />
+                ) : (
+                  <p className="text-[14px] text-secondary">לסקיל הזה עוד אין הוראות, ולכן אי אפשר להריץ אותו.</p>
+                )}
               </div>
             </details>
           </li>
