@@ -4,7 +4,7 @@ import { attachmentsOf, type Agent, type Attachment, type Message, type Session 
 import { MAX_TEXT_CHARS } from "@/lib/files";
 import { GENERATED_BUCKET, type ChatEvent, type ChatRequest } from "@/lib/chat-protocol";
 import { anthropic } from "@/lib/ai/anthropic";
-import { buildMessages, buildSystem } from "@/lib/ai/context";
+import { buildMessages, buildSystem, skillsContext } from "@/lib/ai/context";
 import { masterContext, masterOutputs } from "@/lib/ai/master";
 import { buildImagePrompt, generateImage } from "@/lib/ai/image";
 import { generateTitle } from "@/lib/ai/title";
@@ -199,9 +199,14 @@ export async function POST(req: NextRequest) {
           // ---- Text route (streaming) ----
           const messages = await buildMessages(supabase, history);
           // Master Agent: adds summaries of saved outputs in its category — never other threads.
-          const system = agent.is_master
-            ? [buildSystem(agent), masterContext(agent, await masterOutputs(supabase, agent))].join("\n\n")
-            : buildSystem(agent);
+          const skills = await skillsContext(supabase, agent.id);
+          const system = [
+            buildSystem(agent),
+            skills,
+            agent.is_master ? masterContext(agent, await masterOutputs(supabase, agent)) : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n");
           const s = anthropic().beta.messages.stream(
             {
               model: MODELS.text,

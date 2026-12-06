@@ -13,6 +13,29 @@ export function buildSystem(agent: Agent) {
   return `${agent.system_prompt.trim()}\n\n${BASE_INSTRUCTIONS}`;
 }
 
+// shortcut: a hard cap keeps a big skill set inside the context window; pick fewer skills per agent if it bites.
+const SKILLS_CHAR_CAP = 120_000;
+
+/** The full instructions of the agent's active skills, so the model actually follows them. */
+export async function skillsContext(supabase: SupabaseClient, agentId: string) {
+  const { data } = await supabase
+    .from("agent_skills")
+    .select("skills(id, name_he, instructions)")
+    .eq("agent_id", agentId)
+    .eq("is_active", true);
+  let out = "";
+  for (const row of data ?? []) {
+    const s = (Array.isArray(row.skills) ? row.skills[0] : row.skills) as
+      | { id: string; name_he: string; instructions: string }
+      | null;
+    if (!s?.instructions?.trim()) continue;
+    const block = `<skill id="${s.id}" name="${s.name_he}">\n${s.instructions.trim()}\n</skill>\n`;
+    if (out.length + block.length > SKILLS_CHAR_CAP) break;
+    out += block;
+  }
+  return out ? `Your skills. Use the matching skill's instructions when a request fits it:\n${out}` : "";
+}
+
 async function attachmentBlocks(supabase: SupabaseClient, a: Attachment): Promise<Block[]> {
   const asText = (text: string): Block[] => [{ type: "text", text: `קובץ מצורף: ${a.name}\n<file>\n${text}\n</file>` }];
   if (a.text) return asText(a.text);
