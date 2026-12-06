@@ -2,20 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Bot, Star, Archive, Settings, FolderTree } from "lucide-react";
+import { Home, Wrench, Archive, Settings, FolderTree, ListChecks, LayoutGrid } from "lucide-react";
 
 const MOBILE_ITEMS = [
   { href: "/", label: "בית", icon: Home },
-  { href: "/niches", label: "נישות", icon: FolderTree },
-  { href: "/outputs", label: "תוצרים", icon: Archive },
-  { href: "/settings", label: "הגדרות", icon: Settings },
+  { href: "/niches", label: "פרויקטים", icon: FolderTree },
+  { href: "/tools", label: "כלים", icon: Wrench },
+  { href: "/tasks", label: "משימות", icon: ListChecks },
+  { href: "/apps", label: "אפליקציות", icon: LayoutGrid },
 ];
 
 const DESKTOP_ITEMS = [
-  { href: "/", label: "בית", icon: Home },
-  { href: "/niches", label: "נישות", icon: FolderTree },
-  { href: "/#all-agents", label: "כל הסוכנים", icon: Bot },
-  { href: "/#favorites", label: "מועדפים", icon: Star },
+  ...MOBILE_ITEMS,
   { href: "/outputs", label: "תוצרים", icon: Archive },
   { href: "/settings", label: "הגדרות", icon: Settings },
 ];
@@ -68,7 +66,7 @@ export function MobileNavigation() {
       aria-label="ניווט ראשי"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {MOBILE_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
@@ -76,7 +74,7 @@ export function MobileNavigation() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-16 flex-col items-center justify-center gap-1 text-[13px] ${
+                className={`flex h-16 flex-col items-center justify-center gap-1 text-[12px] ${
                   active ? "font-medium text-primary" : "text-secondary"
                 }`}
               >
