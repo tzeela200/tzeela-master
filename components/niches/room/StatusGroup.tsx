@@ -4,7 +4,7 @@ import { SyncButton } from "./SyncButton";
 
 const HEALTH: Record<NicheHealth, { label: string; dot: string }> = {
   ok: { label: "תקין", dot: "bg-success" },
-  warn: { label: "דורש תשומת לב", dot: "bg-accent" },
+  warn: { label: "דורש תשומת לב", dot: "bg-warning" },
   down: { label: "לא עובד", dot: "bg-error" },
   unknown: { label: "לא נבדק", dot: "bg-border" },
 };

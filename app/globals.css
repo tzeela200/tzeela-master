@@ -9,11 +9,12 @@
   --c-primary: #cc0c6c; /* brand pink, from the MYUP logo */
   --c-primary-hover: #fceaf2;
   --c-secondary: #5f6b73;
-  --c-accent: #ec5ba4; /* light brand pink (favorites, pending status); 3.2:1 on white */
+  --c-accent: #ec5ba4; /* light brand pink — favorites icon only (3.2:1, graphics only, never text) */
+  --c-warning: #b45309; /* amber — "needs attention" / pending; distinct from brand pink */
   --c-bg: #f7f8f6;
   --c-surface: #ffffff;
   --c-border: #e6e8e6;
-  --c-success: #a30a57;
+  --c-success: #1b6e4e; /* green — was dark pink, indistinguishable from the brand color */
   --c-error: #c94949;
   --c-text: #1d2327;
 
@@ -34,6 +35,7 @@
   --color-surface: var(--c-surface);
   --color-border: var(--c-border);
   --color-success: var(--c-success);
+  --color-warning: var(--c-warning);
   --color-error: var(--c-error);
   --color-ink: var(--c-text);
 

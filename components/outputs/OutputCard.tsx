@@ -11,7 +11,7 @@ const dateFmt = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "short
 
 // Status is conveyed by text + icon-free label, never by color alone.
 const STATUS_STYLE: Record<OutputStatus, string> = {
-  pending: "border-accent/60 bg-accent/10 text-ink",
+  pending: "border-warning/60 bg-warning/10 text-ink",
   review: "border-secondary/40 bg-bg text-ink",
   done: "border-success/50 bg-success/10 text-ink",
 };
