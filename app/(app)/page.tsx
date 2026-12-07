@@ -1,9 +1,17 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Agent } from "@/lib/types";
-import { Dashboard, type RecentItem } from "@/components/Dashboard";
-import type { AgentWithCount } from "@/components/AgentCard";
-import { NicheZones, type NicheZone, type UserActivity } from "@/components/niches/NicheZones";
-import { MAX_PINNED } from "@/lib/niches";
+import { israelDayStart, dayFmt } from "@/lib/dates";
+import { QuickCapture } from "@/components/home/QuickCapture";
+import { TodayCard } from "@/components/home/TodayCard";
+import { WaitingList } from "@/components/home/WaitingList";
+import { ImportantToday } from "@/components/home/ImportantToday";
+import { StuckList } from "@/components/home/StuckList";
+import { AreasGrid } from "@/components/home/AreasGrid";
+import { Yesterday } from "@/components/home/Yesterday";
+import { LastOutput } from "@/components/home/LastOutput";
+import type { HomeArea, HomeEvent, HomeOutput, HomeTask } from "@/components/home/types";
+
+const OPEN = ["open", "queued", "running", "waiting", "failed"];
+const STUCK_DAYS = 2;
 
 function greetingFor(date: Date) {
   const hour = Number(
@@ -15,118 +23,88 @@ function greetingFor(date: Date) {
   return "לילה טוב, צאלה";
 }
 
-export default async function DashboardPage() {
-  const supabase = await createClient();
+const nameOf = (rel: unknown) =>
+  (Array.isArray(rel) ? rel[0]?.name : (rel as { name?: string } | null)?.name) ?? "";
 
-  const [{ zones, activity }, agentsRes, sessionsRes, outputsRes] = await Promise.all([
-    loadZones(supabase),
+export default async function HomePage() {
+  const supabase = await createClient();
+  const now = new Date();
+  const today = israelDayStart(0, now).toISOString();
+  const yesterday = israelDayStart(-1, now).toISOString();
+
+  const [tasksRes, doneRes, nichesRes, eventsRes, outputRes] = await Promise.all([
     supabase
-      .from("agents")
-      .select("*, sessions(count)")
-      .order("created_at", { ascending: false }),
+      .from("tasks")
+      .select("id, title, status, niche_id, updated_at, niches(name)")
+      .in("status", OPEN)
+      .order("updated_at", { ascending: false }),
+    supabase.from("tasks").select("id", { count: "exact", head: true }).eq("status", "done").gte("updated_at", today),
+    supabase.from("niches").select("id, name, parent_id").eq("archived", false).order("sort").order("created_at"),
     supabase
-      .from("sessions")
-      .select("id, title, agent_id, updated_at, agents(name)")
-      .order("updated_at", { ascending: false })
+      .from("activity_log")
+      .select("id, title, actor, created_at, niches(name)")
+      .gte("created_at", yesterday)
+      .lt("created_at", today)
+      .order("created_at", { ascending: false })
       .limit(5),
     supabase
       .from("agent_outputs")
       .select("id, summary_text, created_at, agents(name)")
       .order("created_at", { ascending: false })
-      .limit(5),
+      .limit(1),
   ]);
 
-  if (agentsRes.error) {
-    return (
-      <main className="mx-auto max-w-6xl px-4 py-10 md:px-8">
-        <p role="alert" className="rounded-card bg-surface p-6 text-error shadow-soft">
-          לא הצלחנו לטעון את הסוכנים. כדאי לרענן את העמוד.
-        </p>
-      </main>
-    );
-  }
-
-  const agents: AgentWithCount[] = (agentsRes.data ?? []).map(
-    ({ sessions, ...a }: Agent & { sessions: { count: number }[] }) => ({
-      ...a,
-      threadCount: sessions?.[0]?.count ?? 0,
-    }),
-  );
-
-  const agentName = (rel: unknown) =>
-    (Array.isArray(rel) ? rel[0]?.name : (rel as { name?: string } | null)?.name) ?? "";
-
-  const recent: RecentItem[] = [
-    ...(sessionsRes.data ?? []).map((s) => ({
-      kind: "thread" as const,
-      id: s.id,
-      title: s.title || "נושא ללא כותרת",
-      agentName: agentName(s.agents),
-      href: `/agents/${s.agent_id}?session=${s.id}`,
-      date: s.updated_at,
-    })),
-    ...(outputsRes.data ?? []).map((o) => ({
-      kind: "output" as const,
-      id: o.id,
-      title: o.summary_text,
-      agentName: agentName(o.agents),
-      href: `/outputs?open=${o.id}`,
-      date: o.created_at,
-    })),
-  ]
-    .sort((a, b) => b.date.localeCompare(a.date))
+  const tasks: HomeTask[] = (tasksRes.data ?? []).map((t) => ({
+    id: t.id,
+    title: t.title,
+    status: t.status,
+    nicheId: t.niche_id,
+    nicheName: nameOf(t.niches),
+    updatedAt: t.updated_at,
+  }));
+  const waiting = tasks.filter((t) => t.status === "failed" || t.status === "waiting");
+  const stuckBefore = now.getTime() - STUCK_DAYS * 86_400_000;
+  const stuck = tasks
+    .filter((t) => !waiting.includes(t) && new Date(t.updatedAt).getTime() < stuckBefore)
+    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
     .slice(0, 5);
+  const important = tasks.filter((t) => !waiting.includes(t) && !stuck.includes(t)).slice(0, 3);
+
+  const niches = nichesRes.data ?? [];
+  // A parent niche counts its sub-niches' tasks too.
+  const rootOf = (id: string | null) => niches.find((n) => n.id === id)?.parent_id ?? id;
+  const areas: HomeArea[] = niches
+    .filter((n) => !n.parent_id)
+    .map((n) => ({ id: n.id, name: n.name, openTasks: tasks.filter((t) => rootOf(t.nicheId) === n.id).length }));
+  const ideasNiche = niches.find((n) => n.name.includes("רעיונות")) ?? null;
+
+  const events: HomeEvent[] = (eventsRes.data ?? []).map((e) => ({
+    id: e.id,
+    title: e.title,
+    actor: e.actor,
+    nicheName: nameOf(e.niches),
+    createdAt: e.created_at,
+  }));
+  const o = outputRes.data?.[0];
+  const lastOutput: HomeOutput | null = o
+    ? { id: o.id, summary: o.summary_text, agentName: nameOf(o.agents), createdAt: o.created_at }
+    : null;
 
   return (
-    <Dashboard
-      greeting={greetingFor(new Date())}
-      agents={agents}
-      recent={recent}
-      zones={<NicheZones zones={zones} activity={activity} />}
-    />
+    <main className="mx-auto max-w-3xl px-5 py-6 md:px-8 md:py-10">
+      <header className="mb-3">
+        <p className="text-[14px] text-secondary">{dayFmt.format(now)}</p>
+        <h1>{greetingFor(now)}</h1>
+      </header>
+
+      <QuickCapture ideasNiche={ideasNiche ? { id: ideasNiche.id, name: ideasNiche.name } : null} />
+      <TodayCard done={doneRes.count ?? 0} open={tasks.length} waiting={waiting.length} stuck={stuck.length} />
+      <WaitingList tasks={waiting} />
+      <ImportantToday tasks={important} />
+      <StuckList tasks={stuck} />
+      <AreasGrid areas={areas} />
+      <Yesterday events={events} />
+      <LastOutput output={lastOutput} />
+    </main>
   );
-}
-
-const OPEN = ["open", "queued", "running", "waiting", "failed"];
-
-/** Pinned niches (incl. their sub-niches' work) and the user's own recent actions. */
-async function loadZones(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const [{ data: niches }, { data: mine }] = await Promise.all([
-    supabase.from("niches").select("id, name, parent_id, pinned").eq("archived", false),
-    supabase
-      .from("activity_log")
-      .select("id, title, created_at")
-      .eq("actor", "user")
-      .order("created_at", { ascending: false })
-      .limit(6),
-  ]);
-  const activity: UserActivity[] = (mine ?? []).map((a) => ({ id: a.id, title: a.title, date: a.created_at }));
-  const pinned = (niches ?? []).filter((n) => n.pinned).slice(0, MAX_PINNED);
-  if (!pinned.length) return { zones: [] as NicheZone[], activity };
-
-  const scopeOf = (id: string) => [id, ...(niches ?? []).filter((n) => n.parent_id === id).map((n) => n.id)];
-  const allIds = pinned.flatMap((n) => scopeOf(n.id));
-  const [{ data: tasks }, { data: projects }, { data: threads }, { data: recent }] = await Promise.all([
-    supabase.from("tasks").select("id, title, status, niche_id, updated_at").in("niche_id", allIds).in("status", OPEN).order("updated_at", { ascending: false }),
-    supabase.from("projects").select("niche_id").in("niche_id", allIds).neq("status", "archived"),
-    supabase.from("sessions").select("niche_id").in("niche_id", allIds),
-    supabase.from("activity_log").select("id, title, niche_id, created_at").in("niche_id", allIds).order("created_at", { ascending: false }).limit(40),
-  ]);
-
-  const zones: NicheZone[] = pinned.map((n) => {
-    const ids = new Set(scopeOf(n.id));
-    const inScope = <T extends { niche_id: string | null }>(rows: T[] | null) => (rows ?? []).filter((r) => r.niche_id && ids.has(r.niche_id));
-    const open = inScope(tasks);
-    return {
-      id: n.id,
-      name: n.name,
-      projects: inScope(projects).length,
-      threads: inScope(threads).length,
-      openTaskCount: open.length,
-      // failed first, then most recent
-      openTasks: [...open].sort((a, b) => Number(b.status === "failed") - Number(a.status === "failed")).slice(0, 3),
-      recent: inScope(recent).slice(0, 3).map((r) => ({ id: r.id, title: r.title, date: r.created_at })),
-    };
-  });
-  return { zones, activity };
 }
