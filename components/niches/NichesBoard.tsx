@@ -31,11 +31,6 @@ export function NichesBoard({ initial, stats }: { initial: Niche[]; stats: Recor
           נישה חדשה
         </button>
       </header>
-      <p className="mb-6 text-secondary">
-        נישה היא תחום בחיים או בעבודה (למשל AllDent, פיננסי, אישי). לכל נישה יש פרויקטים, נושאים ותוצרים משלה, והם
-        לא מתערבבים עם נישות אחרות.
-      </p>
-
       {niches.length === 0 ? (
         <EmptyState icon={FolderTree} message="עדיין אין נישות. אפשר להתחיל מהנישה הראשונה." />
       ) : (

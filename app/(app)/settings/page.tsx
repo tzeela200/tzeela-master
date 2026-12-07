@@ -19,11 +19,7 @@ export default async function SettingsPage() {
         <LogoutButton />
       </section>
       <section className="mt-6 rounded-card bg-surface p-6 shadow-soft">
-        <h2 className="mb-1 text-[18px]">קטלוג סקילים וסוכנים</h2>
-        <p className="mb-6 text-secondary">
-          טעינה של התיקיות, הסקילים, 12 הסוכנים הקבועים וצוותי המומחים מהקובץ registry-bundle.json. אפשר להריץ שוב:
-          הייבוא מעדכן בלי לדרוס שינויים שעשית בסוכנים.
-        </p>
+        <h2 className="mb-4 text-[18px]">קטלוג סקילים וסוכנים</h2>
         <RegistryImport />
       </section>
     </main>

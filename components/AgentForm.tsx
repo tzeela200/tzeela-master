@@ -9,6 +9,7 @@ import { normalizeAgent, validateAgent, type AgentErrors, type AgentInput } from
 import { AGENT_ICONS, DEFAULT_ICON } from "./AgentIcon";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useToast } from "./Toast";
+import { logActivity } from "@/lib/niches";
 
 const EMPTY: AgentInput = {
   name: "",
@@ -88,6 +89,13 @@ export function AgentForm({ agent, categories }: { agent?: Agent; categories: st
     if (!error && files?.length) {
       await supabase.storage.from(OUTPUTS_BUCKET).remove(files.map((f) => f.file_url as string));
     }
+    if (!error)
+      await logActivity(supabase, {
+        action: "delete_agent",
+        entity_type: "agent",
+        entity_id: agent.id,
+        title: `מחקת סוכן: ${agent.name}`,
+      });
     setDeleting(false);
     if (error) {
       setConfirmDelete(false);

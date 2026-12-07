@@ -8,6 +8,7 @@ import { OUTPUTS_BUCKET, STATUS_LABELS, type AgentOutput, type OutputStatus } fr
 import { EmptyState } from "../EmptyState";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { useToast } from "../Toast";
+import { logActivity } from "@/lib/niches";
 import { OutputCard } from "./OutputCard";
 import { OutputViewer } from "./OutputViewer";
 
@@ -90,6 +91,16 @@ export function OutputsArchive({
     if (!error && deleting.file_url) {
       await supabase.storage.from(OUTPUTS_BUCKET).remove([deleting.file_url]);
     }
+    if (!error)
+      await logActivity(supabase, {
+        action: "delete_output",
+        entity_type: "output",
+        entity_id: deleting.id,
+        title: `מחקת תוצר: ${deleting.summary_text.slice(0, 80)}`,
+        niche_id: deleting.niche_id ?? null,
+        project_id: deleting.project_id ?? null,
+        agent_id: deleting.agent_id,
+      });
     setBusyDelete(false);
     if (error) {
       toast("המחיקה לא הצליחה.", "error");
