@@ -67,14 +67,18 @@ export async function POST(req: NextRequest) {
   if (err) return fail("subfolders", err);
   const folderIds = new Set([...parents, ...subs].map((f) => f.id));
 
-  // 2. skills
+  // 2. skills. Instructions already in the DB win: the bundle only has short summaries,
+  // while the full texts are loaded separately (load-skill-texts).
+  const { data: withText, error: textErr } = await supabase.from("skills").select("id, instructions").neq("instructions", "");
+  if (textErr) return fail("skills_read", textErr);
+  const keepText = new Map((withText ?? []).map((s) => [s.id as string, s.instructions as string]));
   const skillRows = bundle.skills.map((s) => ({
     id: s.id,
     name_he: s.name_he,
     name_en: s.name_en,
     aliases: s.aliases,
     description: s.description,
-    instructions: s.instructions,
+    instructions: keepText.get(s.id) ?? s.instructions,
     when_to_use: s.when_to_use,
     when_not_to_use: s.when_not_to_use,
     input_schema: s.input_schema ?? null,
@@ -103,16 +107,14 @@ export async function POST(req: NextRequest) {
     }
   // Links are catalog data (not edited in the app): replace them so re-classified skills
   // leave their old folder (e.g. the separate home).
-  const { error: delLinksErr } = await supabase.from("skill_folder_links").delete().neq("skill_id", "");
-  if (delLinksErr) return fail("links_reset", delLinksErr);
+  // Only for skills in the bundle: skills added elsewhere keep their folders.
+  for (let i = 0; i < skillRows.length; i += CHUNK) {
+    const ids = skillRows.slice(i, i + CHUNK).map((s) => s.id);
+    const { error } = await supabase.from("skill_folder_links").delete().in("skill_id", ids);
+    if (error) return fail("links_reset", error);
+  }
   err = await upsertChunks("skill_folder_links", [...linkMap.values()], { onConflict: "skill_id,folder_id" });
   if (err) return fail("links", err);
-
-  // Skills removed from the bundle (merged duplicates) are removed from the catalog too.
-  const bundleIds = new Set(skillRows.map((s) => s.id));
-  const { data: dbSkills } = await supabase.from("skills").select("id");
-  const stale = (dbSkills ?? []).map((s) => s.id as string).filter((id) => !bundleIds.has(id));
-  if (stale.length) await supabase.from("skills").delete().in("id", stale);
 
   // 4. canonical agents: create missing ones; existing ones only get their type
   const { data: existing, error: exErr } = await supabase.from("agents").select("id, slug").not("slug", "is", null);

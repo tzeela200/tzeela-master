@@ -22,7 +22,9 @@ export async function skillsContext(supabase: SupabaseClient, agentId: string) {
     .from("agent_skills")
     .select("skills(id, name_he, instructions)")
     .eq("agent_id", agentId)
-    .eq("is_active", true);
+    .eq("is_active", true)
+    // Stable order keeps the system prompt identical between calls, so prompt caching works.
+    .order("skill_id");
   let out = "";
   for (const row of data ?? []) {
     const s = (Array.isArray(row.skills) ? row.skills[0] : row.skills) as
