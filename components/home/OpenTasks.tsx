@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { logActivity } from "@/lib/niches";
 import { useToast } from "../Toast";
+import { SectionHeader } from "../ui/SectionHeader";
 import type { HomeTask } from "./types";
 
-/** "הכי חשוב היום": the latest open tasks, ticked off in place. */
-export function ImportantToday({ tasks }: { tasks: HomeTask[] }) {
+/** "משימות": open tasks of every room (the same rows each room shows), ticked off in place. */
+export function OpenTasks({ tasks, total }: { tasks: HomeTask[]; total: number }) {
   const router = useRouter();
   const toast = useToast();
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -37,10 +38,10 @@ export function ImportantToday({ tasks }: { tasks: HomeTask[] }) {
 
   return (
     <section className="mb-5">
-      <h2 className="mb-2">הכי חשוב היום</h2>
+      <SectionHeader title="משימות" count={total} href="/tasks" linkLabel="כל המשימות" />
       {tasks.length === 0 ? (
         <p className="rounded-card border border-border bg-surface px-4 py-3 text-secondary shadow-soft">
-          אין משימות פתוחות. אפשר לרשום אחת למעלה.
+          אין משימות פתוחות. מוסיפים משימה בתוך חדר או במסך &quot;כל המשימות&quot;.
         </p>
       ) : (
         <ul className="flex flex-col gap-2">

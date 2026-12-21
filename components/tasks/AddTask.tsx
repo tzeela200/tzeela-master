@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { logActivity } from "@/lib/niches";
 import { useToast } from "../Toast";
 
-/** One-line "new task" form: title + optional niche. */
+/** One-line "new task" form: title + room (every task belongs to one room). */
 export function AddTask({ niches }: { niches: { id: string; name: string }[] }) {
   const router = useRouter();
   const toast = useToast();
@@ -16,8 +16,8 @@ export function AddTask({ niches }: { niches: { id: string; name: string }[] }) 
   async function add(form: HTMLFormElement) {
     const data = new FormData(form);
     const title = String(data.get("title") ?? "").trim();
-    const nicheId = String(data.get("niche") ?? "") || null;
-    if (!title) return;
+    const nicheId = String(data.get("niche") ?? "");
+    if (!title || !nicheId) return toast("צריך לבחור חדר.", "error");
     setBusy(true);
     const supabase = createClient();
     const { data: task, error } = await supabase
@@ -59,15 +59,18 @@ export function AddTask({ niches }: { niches: { id: string; name: string }[] }) 
         className="h-12 min-w-0 flex-1 basis-56 rounded-input border border-border bg-surface px-3 text-[16px] outline-none focus:border-primary"
       />
       <label htmlFor="new-task-niche" className="sr-only">
-        נישה
+        חדר
       </label>
       <select
         id="new-task-niche"
         name="niche"
         defaultValue=""
+        required
         className="h-12 rounded-input border border-border bg-surface px-3 text-[15px] outline-none focus:border-primary"
       >
-        <option value="">בלי נישה</option>
+        <option value="" disabled>
+          בחירת חדר
+        </option>
         {niches.map((n) => (
           <option key={n.id} value={n.id}>
             {n.name}

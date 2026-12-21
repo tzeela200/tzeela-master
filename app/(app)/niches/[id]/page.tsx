@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Agent } from "@/lib/types";
 import { listNiches, type Niche, type Project } from "@/lib/niches";
+import { loadRecentDocs } from "@/lib/documents";
+import { RoomDocuments } from "@/components/docs/RoomDocuments";
 import { NicheDetail, type NicheThread, type NicheOutput, type NicheTask, type NicheActivity } from "@/components/niches/NicheDetail";
 
 const rel = (r: unknown) => (Array.isArray(r) ? r[0] : r) as { name?: string } | null;
@@ -24,7 +26,7 @@ export default async function NichePage({
   const children = all.filter((n) => n.parent_id === id && !n.archived);
   const scopeIds = [id, ...children.map((c) => c.id)];
 
-  const [projectsRes, sessionsRes, outputsRes, tasksRes, activityRes, agentsRes] = await Promise.all([
+  const [projectsRes, sessionsRes, outputsRes, tasksRes, activityRes, agentsRes, recent] = await Promise.all([
     supabase.from("projects").select("*").in("niche_id", scopeIds).order("created_at", { ascending: false }),
     supabase
       .from("sessions")
@@ -52,6 +54,7 @@ export default async function NichePage({
       .order("created_at", { ascending: false })
       .limit(10),
     supabase.from("agents").select("*").order("name"),
+    loadRecentDocs(supabase, scopeIds, 50),
   ]);
 
   const threads: NicheThread[] = (sessionsRes.data ?? []).map((s) => ({
@@ -86,6 +89,14 @@ export default async function NichePage({
       activity={(activityRes.data ?? []) as NicheActivity[]}
       agents={(agentsRes.data ?? []) as Agent[]}
       projectFilter={sp.project ?? null}
+      documents={
+        <RoomDocuments
+          nicheId={id}
+          docs={recent.docs}
+          failed={recent.failed}
+          nicheNames={children.length ? Object.fromEntries(children.map((c) => [c.id, c.name])) : undefined}
+        />
+      }
     />
   );
 }

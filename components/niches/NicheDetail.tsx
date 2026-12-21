@@ -103,6 +103,7 @@ export function NicheDetail({
   activity,
   agents,
   projectFilter,
+  documents,
 }: {
   niche: Niche;
   niches: Niche[];
@@ -115,6 +116,8 @@ export function NicheDetail({
   activity: NicheActivity[];
   agents: Agent[];
   projectFilter: string | null;
+  /** The room's documents window, rendered by the page (server) and placed after the tasks. */
+  documents: React.ReactNode;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -419,6 +422,8 @@ export function NicheDetail({
             </ul>
           )}
         </Section>
+
+        {documents}
 
         {/* Threads */}
         <Section icon={MessageSquare} title="נושאים">
